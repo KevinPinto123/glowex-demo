@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../../services/authAPI';
+import { Calendar, User, Users, Clock, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 
 interface Availability {
   mentor_id: string;
@@ -9,7 +10,11 @@ interface Availability {
   topics: string[];
 }
 
-export default function MentoringScheduler() {
+interface Props {
+  mentorId?: string;
+}
+
+export default function MentoringScheduler({ mentorId }: Props) {
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [selectedSlot, setSelectedSlot] = useState('');
   const [sessionType, setSessionType] = useState('individual');
@@ -21,18 +26,38 @@ export default function MentoringScheduler() {
 
   useEffect(() => {
     loadAvailability();
-  }, []);
+  }, [mentorId]);
 
   const loadAvailability = async () => {
     try {
-      // Cargar disponibilidad del mentor destacado (Kevin)
-      const response = await api.get('/api/mentoring/availability/mentor-kevin');
-      setAvailability(response.data.data);
-      if (response.data.data.topics.length > 0) {
-        setTopic(response.data.data.topics[0]);
+      setLoading(true);
+      setError('');
+      // Si hay un mentorId específico, cargar su disponibilidad
+      // Si no, cargar la del mentor destacado (Kevin)
+      const mentorToLoad = mentorId || 'mentor-kevin';
+      console.log('Loading availability for mentor:', mentorToLoad);
+      const response = await api.get(`/api/mentoring/availability/${mentorToLoad}`);
+      console.log('Availability response:', response.data);
+      
+      if (response.data.success && response.data.data) {
+        setAvailability(response.data.data);
+        if (response.data.data.topics && response.data.data.topics.length > 0) {
+          setTopic(response.data.data.topics[0]);
+        }
+      } else {
+        setError('No se pudo cargar la disponibilidad del mentor');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error loading availability:', error);
+      setError(error.response?.data?.detail || 'No se pudo cargar la disponibilidad del mentor');
+      // Intentar cargar disponibilidad por defecto
+      setAvailability({
+        mentor_id: mentorId || 'mentor-kevin',
+        mentor_name: 'Mentor',
+        available_slots: [],
+        session_types: ['individual', 'grupal'],
+        topics: ['Orientación Vocacional', 'Programación', 'Preparación Universitaria']
+      });
     } finally {
       setLoading(false);
     }
@@ -48,8 +73,10 @@ export default function MentoringScheduler() {
     setScheduling(true);
 
     try {
+      // Usar el mentorId específico si está disponible, sino el destacado
+      const mentorToSchedule = mentorId || availability?.mentor_id || 'mentor-kevin';
       await api.post('/api/mentoring/schedule', {
-        mentor_id: 'mentor-kevin',
+        mentor_id: mentorToSchedule,
         datetime_slot: selectedSlot,
         session_type: sessionType,
         topic: topic,
@@ -79,31 +106,48 @@ export default function MentoringScheduler() {
   };
 
   if (loading) {
-    return <div className="text-center py-8">Cargando disponibilidad...</div>;
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <Loader2 className="w-8 h-8 mx-auto mb-3 animate-spin text-blue-500" />
+          <p className="text-gray-600">Cargando disponibilidad...</p>
+        </div>
+      </div>
+    );
   }
 
-  if (!availability) {
-    return <div className="text-center py-8">No hay disponibilidad</div>;
+  if (!availability || !availability.available_slots || availability.available_slots.length === 0) {
+    return (
+      <div className="text-center py-8">
+        <Calendar className="w-12 h-12 mx-auto mb-3 text-gray-400" />
+        <p className="text-gray-600">No hay disponibilidad</p>
+      </div>
+    );
   }
 
   return (
     <div className="max-w-4xl mx-auto p-6">
-      <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg p-8 mb-6">
-        <h2 className="text-3xl font-bold mb-2">📅 Agenda tu Mentoría</h2>
-        <p className="text-lg opacity-90">
+      <div className="card bg-blue-500 text-white mb-6">
+        <div className="flex items-center gap-3 mb-2">
+          <Calendar className="w-6 h-6" />
+          <h2 className="text-2xl font-semibold">Agenda tu Mentoría</h2>
+        </div>
+        <p className="text-base opacity-90">
           Reserva una sesión con {availability.mentor_name}
         </p>
       </div>
 
       {error && (
-        <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">
-          {error}
+        <div className="mb-4 p-4 bg-red-50 border-2 border-red-300 text-red-700 rounded-xl flex items-center gap-2">
+          <AlertCircle className="w-5 h-5" />
+          <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="mb-4 p-4 bg-green-100 border border-green-400 text-green-700 rounded-lg">
-          ✓ Sesión agendada exitosamente! Recibirás un email de confirmación.
+        <div className="mb-4 p-4 bg-green-50 border-2 border-green-300 text-green-700 rounded-xl flex items-center gap-2">
+          <CheckCircle className="w-5 h-5" />
+          <span>Sesión agendada exitosamente! Recibirás un email de confirmación.</span>
         </div>
       )}
 
@@ -114,28 +158,32 @@ export default function MentoringScheduler() {
           <div className="grid grid-cols-2 gap-4">
             <button
               onClick={() => setSessionType('individual')}
-              className={`p-4 border-2 rounded-lg transition-all ${
+              className={`p-4 border-2 rounded-xl transition-all ${
                 sessionType === 'individual'
                   ? 'border-blue-600 bg-blue-50'
                   : 'border-gray-300 hover:border-gray-400'
               }`}
             >
-              <div className="text-3xl mb-2">👤</div>
-              <div className="font-semibold">Individual</div>
-              <div className="text-xs text-gray-600">Mentoría 1:1 personalizada</div>
+              <User className={`w-8 h-8 mx-auto mb-2 ${
+                sessionType === 'individual' ? 'text-blue-600' : 'text-gray-400'
+              }`} />
+              <div className="font-medium">Individual</div>
+              <div className="text-xs text-gray-600 mt-1">Mentoría 1:1 personalizada</div>
             </button>
 
             <button
               onClick={() => setSessionType('grupal')}
-              className={`p-4 border-2 rounded-lg transition-all ${
+              className={`p-4 border-2 rounded-xl transition-all ${
                 sessionType === 'grupal'
                   ? 'border-blue-600 bg-blue-50'
                   : 'border-gray-300 hover:border-gray-400'
               }`}
             >
-              <div className="text-3xl mb-2">👥</div>
-              <div className="font-semibold">Grupal</div>
-              <div className="text-xs text-gray-600">Sesión con otros estudiantes</div>
+              <Users className={`w-8 h-8 mx-auto mb-2 ${
+                sessionType === 'grupal' ? 'text-blue-600' : 'text-gray-400'
+              }`} />
+              <div className="font-medium">Grupal</div>
+              <div className="text-xs text-gray-600 mt-1">Sesión con otros estudiantes</div>
             </button>
           </div>
         </div>
@@ -166,14 +214,19 @@ export default function MentoringScheduler() {
               <button
                 key={slot}
                 onClick={() => setSelectedSlot(slot)}
-                className={`p-4 border-2 rounded-lg text-left transition-all ${
+                className={`p-4 border-2 rounded-xl text-left transition-all flex items-center gap-3 ${
                   selectedSlot === slot
                     ? 'border-blue-600 bg-blue-50'
                     : 'border-gray-300 hover:border-gray-400'
                 }`}
               >
-                <div className="font-medium">{formatDateTime(slot)}</div>
-                <div className="text-xs text-gray-600 mt-1">60 minutos</div>
+                <Clock className={`w-5 h-5 ${
+                  selectedSlot === slot ? 'text-blue-600' : 'text-gray-400'
+                }`} />
+                <div>
+                  <div className="font-medium">{formatDateTime(slot)}</div>
+                  <div className="text-xs text-gray-600 mt-1">60 minutos</div>
+                </div>
               </button>
             ))}
           </div>
@@ -183,9 +236,19 @@ export default function MentoringScheduler() {
         <button
           onClick={handleSchedule}
           disabled={!selectedSlot || scheduling}
-          className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="btn-secondary w-full flex items-center justify-center gap-2"
         >
-          {scheduling ? 'Agendando...' : 'Agendar Sesión'}
+          {scheduling ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Agendando...
+            </>
+          ) : (
+            <>
+              <Calendar className="w-5 h-5" />
+              Agendar Sesión
+            </>
+          )}
         </button>
       </div>
 

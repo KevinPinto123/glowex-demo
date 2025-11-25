@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../../services/authAPI';
 import VideoCard from './VideoCard';
+import { Video, ChevronUp, ChevronDown, Loader2 } from 'lucide-react';
 
 interface Video {
   id: string;
@@ -61,17 +62,20 @@ export default function TikTokFeed() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-black">
-        <div className="text-white text-xl">Cargando videos...</div>
+      <div className="flex items-center justify-center min-h-screen bg-gray-900">
+        <div className="text-white text-center">
+          <Loader2 className="w-8 h-8 mx-auto mb-3 animate-spin" />
+          <p className="text-lg">Cargando videos...</p>
+        </div>
       </div>
     );
   }
 
   if (videos.length === 0) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-black">
+      <div className="flex items-center justify-center min-h-screen bg-gray-900">
         <div className="text-white text-center">
-          <div className="text-6xl mb-4">📹</div>
+          <Video className="w-16 h-16 mx-auto mb-4 text-gray-400" />
           <p className="text-xl">No hay videos disponibles</p>
         </div>
       </div>
@@ -95,7 +99,7 @@ export default function TikTokFeed() {
             onClick={() => handleScroll('up')}
             className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-colors"
           >
-            ↑
+            <ChevronUp className="w-6 h-6" />
           </button>
         )}
         {currentIndex < videos.length - 1 && (
@@ -103,7 +107,7 @@ export default function TikTokFeed() {
             onClick={() => handleScroll('down')}
             className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-colors"
           >
-            ↓
+            <ChevronDown className="w-6 h-6" />
           </button>
         )}
       </div>

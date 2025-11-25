@@ -46,8 +46,47 @@ class MentoringService:
     def get_mentor_availability(self, mentor_id: str) -> Optional[Dict]:
         """
         Obtiene disponibilidad de un mentor
+        Si no existe, genera disponibilidad automáticamente
         """
-        return self.mentor_availability.get(mentor_id)
+        if mentor_id in self.mentor_availability:
+            return self.mentor_availability[mentor_id]
+        
+        # Generar disponibilidad automáticamente para cualquier mentor
+        available_slots = []
+        base_date = datetime.now()
+        
+        # Generar slots para los próximos 7 días
+        for day in range(1, 8):
+            date = base_date + timedelta(days=day)
+            # Horarios: 10:00, 14:00, 16:00, 18:00
+            for hour in [10, 14, 16, 18]:
+                slot = date.replace(hour=hour, minute=0, second=0, microsecond=0)
+                available_slots.append(slot.isoformat())
+        
+        # Obtener nombre del mentor desde la base de datos si es posible
+        from database.mock_data import get_mentors_database
+        mentors = get_mentors_database()
+        mentor_info = next((m for m in mentors if m["id"] == mentor_id), None)
+        mentor_name = mentor_info["name"] if mentor_info else "Mentor"
+        
+        availability = {
+            "mentor_id": mentor_id,
+            "mentor_name": mentor_name,
+            "available_slots": available_slots,
+            "session_types": ["individual", "grupal"],
+            "topics": [
+                "Orientación Vocacional",
+                "Programación",
+                "Preparación Universitaria",
+                "Desarrollo Personal",
+                "Tutoría Académica"
+            ]
+        }
+        
+        # Guardar para futuras consultas
+        self.mentor_availability[mentor_id] = availability
+        
+        return availability
     
     def schedule_session(
         self,

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { authAPI } from './services/authAPI';
+import { Video, Lock, Calendar, Target, User, X, MessageCircle, BookOpen, Users, Bell } from 'lucide-react';
 
 // Auth Components
 import LoginForm from './components/auth/LoginForm';
@@ -9,6 +10,16 @@ import RegisterForm from './components/auth/RegisterForm';
 import FODAQuestionnaire from './components/FODAQuestionnaire';
 import FODAResults from './components/FODAResults';
 import MatchingRecommendations from './components/MatchingRecommendations';
+// Chat Component
+import Chat from './components/chat/Chat';
+// Library Component
+import ResourceLibrary from './components/library/ResourceLibrary';
+// Communities Component
+import Communities from './components/communities/Communities';
+// Notifications Component
+import NotificationCenter from './components/notifications/NotificationCenter';
+// Profile Dashboard Component
+import ProfileDashboard from './components/profile/ProfileDashboard';
 
 // New Components
 import SocialVerification from './components/social/SocialVerification';
@@ -19,20 +30,38 @@ import type { FODAProfile } from './types';
 
 type AuthStep = 'login' | 'register';
 type AppStep = 'auth' | 'foda' | 'foda-results' | 'dashboard';
-type DashboardTab = 'feed' | 'social' | 'mentoring' | 'matches' | 'profile';
+type DashboardTab = 'feed' | 'mentoring' | 'matches' | 'profile' | 'chat' | 'library' | 'communities' | 'notifications';
 
 function AppV2() {
   const [authStep, setAuthStep] = useState<AuthStep>('login');
   const [appStep, setAppStep] = useState<AppStep>('auth');
-  const [dashboardTab, setDashboardTab] = useState<DashboardTab>('feed');
+  const [dashboardTab, setDashboardTab] = useState<DashboardTab>('matches');
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<FODAProfile | null>(null);
+  const [showUnlockModal, setShowUnlockModal] = useState(false);
+  const [selectedMentorForChat, setSelectedMentorForChat] = useState<string | null>(null);
+  const [selectedMentorForMentoring, setSelectedMentorForMentoring] = useState<string | null>(null);
+  const [selectedMentorInfo, setSelectedMentorInfo] = useState<{ id: string; name: string; avatar?: string } | null>(null);
 
   useEffect(() => {
     // Verificar si hay sesión activa
     if (authAPI.isAuthenticated()) {
       const storedUser = authAPI.getStoredUser();
       setUser(storedUser);
+      
+      // Cargar perfil FODA desde localStorage si existe
+      try {
+        const savedProfile = localStorage.getItem('foda_profile');
+        if (savedProfile) {
+          const parsedProfile = JSON.parse(savedProfile);
+          // Verificar que el perfil pertenece al usuario actual
+          if (parsedProfile.userId === storedUser?.id) {
+            setProfile(parsedProfile);
+          }
+        }
+      } catch (error) {
+        console.error('Error loading FODA profile from localStorage:', error);
+      }
       
       // Si el usuario ya completó FODA, ir al dashboard
       if (storedUser?.foda_completed) {
@@ -56,11 +85,40 @@ function AppV2() {
   };
 
   const handleFODAComplete = (newProfile: FODAProfile) => {
+    console.log('=== FODA Complete ===');
+    console.log('Profile received:', newProfile);
+    console.log('Profile userId:', newProfile.userId);
+    console.log('Current user id:', user?.id);
+    
     setProfile(newProfile);
     setAppStep('foda-results');
     
+    // Guardar perfil en localStorage
+    try {
+      console.log('Saving FODA profile to localStorage...');
+      localStorage.setItem('foda_profile', JSON.stringify(newProfile));
+      console.log('✓ FODA profile saved successfully to localStorage');
+      
+      // Verificar que se guardó correctamente
+      const saved = localStorage.getItem('foda_profile');
+      if (saved) {
+        console.log('✓ Verified: Profile is in localStorage');
+      } else {
+        console.error('✗ Error: Profile was not saved to localStorage');
+      }
+    } catch (error) {
+      console.error('✗ Error saving FODA profile to localStorage:', error);
+    }
+    
     // Actualizar usuario para marcar FODA como completado
-    authAPI.updateProfile({ foda_completed: true });
+    authAPI.updateProfile({ foda_completed: true }).then(() => {
+      const storedUser = authAPI.getStoredUser();
+      if (storedUser) {
+        setUser(storedUser);
+        console.log('✓ User updated, foda_completed:', storedUser.foda_completed);
+      }
+    });
+    console.log('=== End FODA Complete ===');
   };
 
   const handleFODAResultsContinue = () => {
@@ -78,18 +136,20 @@ function AppV2() {
   // Renderizar Auth
   if (appStep === 'auth') {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center p-4">
-        {authStep === 'login' ? (
-          <LoginForm
-            onSuccess={handleAuthSuccess}
-            onSwitchToRegister={() => setAuthStep('register')}
-          />
-        ) : (
-          <RegisterForm
-            onSuccess={handleAuthSuccess}
-            onSwitchToLogin={() => setAuthStep('login')}
-          />
-        )}
+      <div className="min-h-screen flex items-center justify-center p-4 bg-gray-100">
+        <div className="w-full max-w-md">
+          {authStep === 'login' ? (
+            <LoginForm
+              onSuccess={handleAuthSuccess}
+              onSwitchToRegister={() => setAuthStep('register')}
+            />
+          ) : (
+            <RegisterForm
+              onSuccess={handleAuthSuccess}
+              onSwitchToLogin={() => setAuthStep('login')}
+            />
+          )}
+        </div>
       </div>
     );
   }
@@ -97,16 +157,16 @@ function AppV2() {
   // Renderizar FODA
   if (appStep === 'foda') {
     return (
-      <div className="min-h-screen bg-gray-50">
-        <header className="bg-white shadow-sm">
+      <div className="min-h-screen bg-purple-50">
+        <header className="bg-white shadow-sm border-b border-gray-200">
           <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
             <div>
-              <h1 className="text-2xl font-bold text-blue-600">GLOWEX</h1>
-              <p className="text-sm text-gray-600">Análisis FODA</p>
+              <h1 className="text-3xl font-semibold text-primary">GLOWEX</h1>
+              <p className="text-sm text-gray-600 mt-1">Análisis FODA Personalizado</p>
             </div>
             <button
               onClick={handleLogout}
-              className="text-sm text-gray-600 hover:text-gray-800"
+              className="text-sm text-white bg-pink-500 font-medium px-4 py-2 rounded-lg hover:bg-pink-600 transition-colors"
             >
               Cerrar Sesión
             </button>
@@ -125,11 +185,11 @@ function AppV2() {
   // Renderizar Resultados FODA
   if (appStep === 'foda-results' && profile) {
     return (
-      <div className="min-h-screen bg-gray-50">
-        <header className="bg-white shadow-sm">
+      <div className="min-h-screen bg-purple-50">
+        <header className="bg-white shadow-sm border-b border-gray-200">
           <div className="max-w-7xl mx-auto px-6 py-4">
-            <h1 className="text-2xl font-bold text-blue-600">GLOWEX</h1>
-            <p className="text-sm text-gray-600">Tus Resultados</p>
+            <h1 className="text-3xl font-semibold text-primary">GLOWEX</h1>
+            <p className="text-sm text-gray-600 mt-1">Tus Resultados del Análisis</p>
           </div>
         </header>
         <main className="py-8">
@@ -144,80 +204,118 @@ function AppV2() {
 
   // Renderizar Dashboard Principal
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-purple-50">
       {/* Header */}
-      <header className="bg-white shadow-sm sticky top-0 z-50">
+      <header className="bg-white shadow-sm sticky top-0 z-50 border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex justify-between items-center">
             <div>
-              <h1 className="text-2xl font-bold text-blue-600">GLOWEX</h1>
-              <p className="text-sm text-gray-600">
-                Hola, {user?.full_name} 👋
+              <h1 className="text-3xl font-semibold text-primary">GLOWEX</h1>
+              <p className="text-sm text-gray-600 mt-1">
+                Hola, <span className="text-purple-600 font-medium">{user?.full_name}</span>
               </p>
             </div>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              Cerrar Sesión
-            </button>
+            <div className="flex items-center gap-4">
+              <button
+                onClick={() => setDashboardTab('notifications')}
+                className="relative p-2 text-gray-600 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors"
+              >
+                <Bell className="w-6 h-6" />
+                <span className="absolute top-0 right-0 w-4 h-4 bg-pink-500 text-white text-xs rounded-full flex items-center justify-center">
+                  3
+                </span>
+              </button>
+              <button
+                onClick={handleLogout}
+                className="px-4 py-2 text-sm text-white bg-pink-500 font-medium rounded-lg hover:bg-pink-600 transition-colors"
+              >
+                Cerrar Sesión
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
       {/* Navigation Tabs */}
-      <nav className="bg-white border-b sticky top-16 z-40">
+      <nav className="bg-white border-b border-gray-200 sticky top-[73px] z-40 shadow-sm">
         <div className="max-w-7xl mx-auto px-6">
-          <div className="flex space-x-8 overflow-x-auto">
+          <div className="flex space-x-2 overflow-x-auto">
             <button
               onClick={() => setDashboardTab('feed')}
-              className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap ${
+              className={`nav-tab flex items-center gap-2 ${
                 dashboardTab === 'feed'
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
+                  ? 'nav-tab-active-purple'
+                  : 'nav-tab-inactive'
               }`}
             >
-              📹 Feed
-            </button>
-            <button
-              onClick={() => setDashboardTab('social')}
-              className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap ${
-                dashboardTab === 'social'
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              🔓 Desbloquear
+              <Video className="w-5 h-5" />
+              Feed
             </button>
             <button
               onClick={() => setDashboardTab('mentoring')}
-              className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap ${
+              className={`nav-tab flex items-center gap-2 ${
                 dashboardTab === 'mentoring'
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
+                  ? 'nav-tab-active-blue'
+                  : 'nav-tab-inactive hover:text-blue-600 hover:bg-blue-50/50 hover:border-blue-300'
               }`}
             >
-              📅 Mentorías
+              <Calendar className="w-5 h-5" />
+              Mentorías
             </button>
             <button
               onClick={() => setDashboardTab('matches')}
-              className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap ${
+              className={`nav-tab flex items-center gap-2 ${
                 dashboardTab === 'matches'
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
+                  ? 'nav-tab-active-pink'
+                  : 'nav-tab-inactive hover:text-pink-600 hover:bg-pink-50/50 hover:border-pink-300'
               }`}
             >
-              🎯 Mentores
+              <Target className="w-5 h-5" />
+              Mentores
+            </button>
+            <button
+              onClick={() => setDashboardTab('chat')}
+              className={`nav-tab flex items-center gap-2 ${
+                dashboardTab === 'chat'
+                  ? 'nav-tab-active-pink'
+                  : 'nav-tab-inactive hover:text-pink-600 hover:bg-pink-50/50 hover:border-pink-300'
+              }`}
+            >
+              <MessageCircle className="w-5 h-5" />
+              Chat
+            </button>
+            <button
+              onClick={() => setDashboardTab('library')}
+              className={`nav-tab flex items-center gap-2 ${
+                dashboardTab === 'library'
+                  ? 'nav-tab-active-purple'
+                  : 'nav-tab-inactive hover:text-purple-600 hover:bg-purple-50/50 hover:border-purple-300'
+              }`}
+            >
+              <BookOpen className="w-5 h-5" />
+              Biblioteca
+            </button>
+            <button
+              onClick={() => setDashboardTab('communities')}
+              className={`nav-tab flex items-center gap-2 ${
+                dashboardTab === 'communities'
+                  ? 'nav-tab-active-blue'
+                  : 'nav-tab-inactive hover:text-blue-600 hover:bg-blue-50/50 hover:border-blue-300'
+              }`}
+            >
+              <Users className="w-5 h-5" />
+              Comunidades
             </button>
             <button
               onClick={() => setDashboardTab('profile')}
-              className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap ${
+              className={`nav-tab flex items-center gap-2 ${
                 dashboardTab === 'profile'
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
+                  ? 'nav-tab-active-purple'
+                  : 'nav-tab-inactive'
               }`}
             >
-              👤 Perfil
+              <User className="w-5 h-5" />
+              Perfil
             </button>
           </div>
         </div>
@@ -226,46 +324,88 @@ function AppV2() {
       {/* Main Content */}
       <main>
         {dashboardTab === 'feed' && <TikTokFeed />}
-        {dashboardTab === 'social' && <SocialVerification />}
-        {dashboardTab === 'mentoring' && <MentoringScheduler />}
+        {dashboardTab === 'mentoring' && (
+          <MentoringScheduler mentorId={selectedMentorForMentoring || undefined} />
+        )}
         {dashboardTab === 'matches' && (
           <div className="py-8">
-            <MatchingRecommendations userId={user?.id || ''} />
+            <MatchingRecommendations 
+              userId={user?.id || ''} 
+              onOpenUnlock={() => setShowUnlockModal(true)}
+              onStartChat={(mentorId, mentorInfo) => {
+                setSelectedMentorForChat(mentorId);
+                setSelectedMentorInfo(mentorInfo ? { id: mentorId, ...mentorInfo } : null);
+                setDashboardTab('chat');
+              }}
+              onScheduleMentoring={(mentorId) => {
+                setSelectedMentorForMentoring(mentorId);
+                setDashboardTab('mentoring');
+              }}
+            />
+          </div>
+        )}
+        {dashboardTab === 'chat' && (
+          <div className="py-8">
+            <Chat 
+              initialMentorId={selectedMentorForChat || undefined}
+              initialMentorInfo={selectedMentorInfo || undefined}
+            />
+          </div>
+        )}
+        {dashboardTab === 'library' && (
+          <div className="py-8">
+            <ResourceLibrary />
+          </div>
+        )}
+        {dashboardTab === 'communities' && (
+          <div className="py-8">
+            <Communities />
+          </div>
+        )}
+        {dashboardTab === 'notifications' && (
+          <div className="py-8">
+            <NotificationCenter />
           </div>
         )}
         {dashboardTab === 'profile' && (
-          <div className="max-w-4xl mx-auto p-6">
-            <div className="bg-white rounded-lg shadow-lg p-8">
-              <div className="flex items-center mb-6">
-                <img
-                  src={user?.avatar || 'https://i.pravatar.cc/150'}
-                  alt={user?.full_name}
-                  className="w-24 h-24 rounded-full"
-                />
-                <div className="ml-6">
-                  <h2 className="text-2xl font-bold">{user?.full_name}</h2>
-                  <p className="text-gray-600">{user?.email}</p>
-                  <span className="inline-block mt-2 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
-                    {user?.user_type === 'student' ? '🎓 Estudiante' : '👨‍🏫 Mentor'}
-                  </span>
-                </div>
-              </div>
-              
-              <div className="border-t pt-6">
-                <h3 className="font-semibold mb-4">Estado de Perfil</h3>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span>Análisis FODA</span>
-                    <span className={user?.foda_completed ? 'text-green-600' : 'text-gray-400'}>
-                      {user?.foda_completed ? '✓ Completado' : '○ Pendiente'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="py-8">
+            <ProfileDashboard
+              user={user}
+              profile={profile}
+              onGoToFODA={() => {
+                setAppStep('foda');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
           </div>
         )}
       </main>
+
+      {/* Modal de Desbloquear */}
+      {showUnlockModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            {/* Header del Modal */}
+            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-10">
+              <div className="flex items-center gap-3">
+                <Lock className="w-6 h-6 text-pink-500" />
+                <h2 className="text-2xl font-semibold text-primary">Desbloquear Contenido</h2>
+              </div>
+              <button
+                onClick={() => setShowUnlockModal(false)}
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <X className="w-6 h-6 text-gray-600" />
+              </button>
+            </div>
+            
+            {/* Contenido del Modal */}
+            <div className="p-6">
+              <SocialVerification />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

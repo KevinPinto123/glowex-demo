@@ -30,6 +30,7 @@ auth_service = AuthService()
 social_service = SocialVerificationService()
 video_service = VideoService()
 mentoring_service = MentoringService()
+chat_service = ChatService()
 
 # Modelos Pydantic
 class FODAResponse(BaseModel):
@@ -67,6 +68,30 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+# ============= MODELOS DE CHAT =============
+
+class MessageCreate(BaseModel):
+    receiver_id: str
+    content: str
+
+class Message(BaseModel):
+    id: str
+    conversation_id: str
+    sender_id: str
+    receiver_id: str
+    content: str
+    created_at: str
+    is_read: bool
+
+class Conversation(BaseModel):
+    id: str
+    participants: List[str]
+    other_user_id: str
+    created_at: str
+    last_message_at: Optional[str]
+    last_message: Optional[Dict]
+    unread_count: int
 
 # ============= MODELOS DE VERIFICACIÓN SOCIAL =============
 
@@ -120,6 +145,21 @@ def analyze_foda(response: FODAResponse):
     try:
         profile = foda_analyzer.analyze(response.userId, response.answers)
         return profile
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/ai/foda/profile/{userId}", response_model=FODAProfile)
+def get_foda_profile(userId: str):
+    """
+    Obtiene el perfil FODA de un usuario
+    """
+    try:
+        profile = foda_analyzer.get_profile(userId)
+        if not profile:
+            raise HTTPException(status_code=404, detail="Perfil FODA no encontrado")
+        return profile
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -390,10 +430,16 @@ def delete_video(video_id: str, authorization: Optional[str] = Header(None)):
 @app.get("/api/mentoring/availability/{mentor_id}")
 def get_mentor_availability(mentor_id: str):
     """Obtiene disponibilidad de un mentor"""
-    availability = mentoring_service.get_mentor_availability(mentor_id)
-    if not availability:
-        raise HTTPException(status_code=404, detail="Mentor no encontrado")
-    return {"success": True, "data": availability}
+    try:
+        availability = mentoring_service.get_mentor_availability(mentor_id)
+        if not availability:
+            # Si no hay disponibilidad, generar una automáticamente
+            availability = mentoring_service.get_mentor_availability(mentor_id)
+        return {"success": True, "data": availability}
+    except Exception as e:
+        # En caso de error, generar disponibilidad por defecto
+        availability = mentoring_service.get_mentor_availability(mentor_id)
+        return {"success": True, "data": availability}
 
 @app.post("/api/mentoring/schedule")
 def schedule_mentoring_session(
@@ -504,6 +550,92 @@ def create_group_session(
             max_participants=request.max_participants
         )
         return {"success": True, "message": "Sesión grupal creada", "data": session}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============= ENDPOINTS DE CHAT =============
+
+@app.get("/api/chat/conversations")
+def get_conversations(authorization: Optional[str] = Header(None)):
+    """
+    Obtiene todas las conversaciones del usuario autenticado
+    """
+    try:
+        user = get_current_user(authorization)
+        conversations = chat_service.get_conversations(user["id"])
+        return {"success": True, "data": conversations}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/chat/conversation/{conversation_id}/messages")
+def get_messages(conversation_id: str, authorization: Optional[str] = Header(None), limit: int = 50):
+    """
+    Obtiene los mensajes de una conversación
+    """
+    try:
+        user = get_current_user(authorization)
+        messages = chat_service.get_messages(conversation_id, user["id"], limit)
+        return {"success": True, "data": messages}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/chat/send")
+def send_message(message_data: MessageCreate, authorization: Optional[str] = Header(None)):
+    """
+    Envía un mensaje a otro usuario
+    """
+    try:
+        user = get_current_user(authorization)
+        message = chat_service.send_message(
+            sender_id=user["id"],
+            receiver_id=message_data.receiver_id,
+            content=message_data.content
+        )
+        return {"success": True, "data": message}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/chat/conversation/{conversation_id}/read")
+def mark_conversation_read(conversation_id: str, authorization: Optional[str] = Header(None)):
+    """
+    Marca todos los mensajes de una conversación como leídos
+    """
+    try:
+        user = get_current_user(authorization)
+        chat_service.mark_as_read(conversation_id, user["id"])
+        return {"success": True}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/auth/user/{user_id}")
+def get_user_info(user_id: str, authorization: Optional[str] = Header(None)):
+    """
+    Obtiene información de un usuario por ID
+    """
+    try:
+        # Verificar autenticación
+        get_current_user(authorization)
+        
+        # Buscar usuario en el servicio de autenticación
+        user = auth_service.get_user_by_id(user_id)
+        if not user:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        
+        return {
+            "success": True,
+            "data": {
+                "id": user["id"],
+                "full_name": user["full_name"],
+                "email": user["email"],
+                "user_type": user["user_type"],
+                "avatar": user.get("avatar"),
+                "bio": user.get("bio"),
+            }
+        }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { authAPI, LoginData } from '../../services/authAPI';
+import { AlertCircle, LogIn } from 'lucide-react';
 
 interface Props {
   onSuccess: () => void;
@@ -30,38 +31,44 @@ export default function LoginForm({ onSuccess, onSwitchToRegister }: Props) {
   };
 
   return (
-    <div className="max-w-md mx-auto p-6 bg-white rounded-lg shadow-lg">
-      <h2 className="text-3xl font-bold text-center mb-6 text-blue-600">
-        Bienvenido a GLOWEX
-      </h2>
+    <div className="card max-w-md mx-auto">
+      <div className="text-center mb-6">
+        <h2 className="text-3xl font-semibold text-primary mb-2">
+          Bienvenido a GLOWEX
+        </h2>
+        <p className="text-gray-600">Tu plataforma de mentoría educativa</p>
+      </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">
-          {error}
+        <div className="mb-5 p-4 bg-red-50 border-2 border-red-300 text-red-700 rounded-xl">
+          <div className="flex items-center">
+            <AlertCircle className="w-5 h-5 mr-2" />
+            <span className="font-medium">{error}</span>
+          </div>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label className="block text-sm font-medium mb-1">Email</label>
+          <label className="block text-sm font-medium mb-2 text-gray-700">Email</label>
           <input
             type="email"
             required
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="input-modern"
             placeholder="tu@email.com"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-1">Contraseña</label>
+          <label className="block text-sm font-medium mb-2 text-gray-700">Contraseña</label>
           <input
             type="password"
             required
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="input-modern"
             placeholder="Tu contraseña"
           />
         </div>
@@ -69,9 +76,22 @@ export default function LoginForm({ onSuccess, onSwitchToRegister }: Props) {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="btn-primary w-full flex items-center justify-center gap-2"
         >
-          {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
+          {loading ? (
+            <>
+              <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              Iniciando sesión...
+            </>
+          ) : (
+            <>
+              <LogIn className="w-4 h-4" />
+              Iniciar Sesión
+            </>
+          )}
         </button>
       </form>
 
@@ -80,9 +100,9 @@ export default function LoginForm({ onSuccess, onSwitchToRegister }: Props) {
           ¿No tienes cuenta?{' '}
           <button
             onClick={onSwitchToRegister}
-            className="text-blue-600 hover:underline font-medium"
+            className="text-purple-600 hover:text-purple-700 font-medium hover:underline transition-colors"
           >
-            Regístrate
+            Regístrate aquí
           </button>
         </p>
       </div>

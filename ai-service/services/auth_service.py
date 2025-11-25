@@ -155,6 +155,13 @@ class AuthService:
         
         raise ValueError("Usuario no encontrado")
     
+    def get_user_by_id(self, user_id: str) -> Optional[Dict]:
+        """Obtiene un usuario por su ID"""
+        for user in self.users.values():
+            if user["id"] == user_id:
+                return self._get_user_profile(user)
+        return None
+    
     def _get_user_profile(self, user: Dict) -> Dict:
         """
         Retorna perfil público del usuario (sin contraseña)

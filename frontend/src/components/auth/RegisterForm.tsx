@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { authAPI, RegisterData } from '../../services/authAPI';
+import { AlertCircle, UserPlus, GraduationCap, UserCheck } from 'lucide-react';
 
 interface Props {
   onSuccess: () => void;
@@ -32,84 +33,94 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }: Props) {
   };
 
   return (
-    <div className="max-w-md mx-auto p-6 bg-white rounded-lg shadow-lg">
-      <h2 className="text-3xl font-bold text-center mb-6 text-blue-600">
-        Únete a GLOWEX
-      </h2>
+    <div className="card max-w-md mx-auto">
+      <div className="text-center mb-6">
+        <h2 className="text-3xl font-semibold text-secondary mb-2">
+          Únete a GLOWEX
+        </h2>
+        <p className="text-gray-600">Comienza tu viaje educativo</p>
+      </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">
-          {error}
+        <div className="mb-5 p-4 bg-red-50 border-2 border-red-300 text-red-700 rounded-xl">
+          <div className="flex items-center">
+            <AlertCircle className="w-5 h-5 mr-2" />
+            <span className="font-medium">{error}</span>
+          </div>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label className="block text-sm font-medium mb-1">Nombre Completo</label>
+          <label className="block text-sm font-medium mb-2 text-gray-700">Nombre Completo</label>
           <input
             type="text"
             required
             value={formData.full_name}
             onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="input-modern"
             placeholder="Tu nombre completo"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-1">Email</label>
+          <label className="block text-sm font-medium mb-2 text-gray-700">Email</label>
           <input
             type="email"
             required
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="input-modern"
             placeholder="tu@email.com"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-1">Contraseña</label>
+          <label className="block text-sm font-medium mb-2 text-gray-700">Contraseña</label>
           <input
             type="password"
             required
             minLength={6}
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="input-modern"
             placeholder="Mínimo 6 caracteres"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-2">Tipo de Usuario</label>
-          <div className="grid grid-cols-2 gap-4">
+          <label className="block text-sm font-medium mb-3 text-gray-700">Tipo de Usuario</label>
+          <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setFormData({ ...formData, user_type: 'student' })}
-              className={`p-4 border-2 rounded-lg transition-all ${
+              className={`p-4 border-2 rounded-xl transition-all ${
                 formData.user_type === 'student'
-                  ? 'border-blue-600 bg-blue-50'
-                  : 'border-gray-300 hover:border-gray-400'
+                  ? 'border-purple-500 bg-purple-50'
+                  : 'border-gray-300 hover:border-purple-300 bg-white hover:bg-purple-50/50'
               }`}
             >
-              <div className="text-2xl mb-2">🎓</div>
-              <div className="font-semibold">Estudiante</div>
-              <div className="text-xs text-gray-600">Busco mentoría</div>
+              <GraduationCap className={`w-8 h-8 mx-auto mb-2 ${
+                formData.user_type === 'student' ? 'text-purple-600' : 'text-gray-400'
+              }`} />
+              <div className="font-medium text-gray-700">Estudiante</div>
+              <div className="text-xs text-gray-500 mt-1">Busco mentoría</div>
             </button>
 
             <button
               type="button"
               onClick={() => setFormData({ ...formData, user_type: 'mentor' })}
-              className={`p-4 border-2 rounded-lg transition-all ${
+              className={`p-4 border-2 rounded-xl transition-all ${
                 formData.user_type === 'mentor'
                   ? 'border-blue-600 bg-blue-50'
-                  : 'border-gray-300 hover:border-gray-400'
+                  : 'border-gray-300 hover:border-blue-300 bg-white hover:bg-blue-50/50'
               }`}
             >
-              <div className="text-2xl mb-2">👨‍🏫</div>
-              <div className="font-semibold">Mentor</div>
-              <div className="text-xs text-gray-600">Quiero ayudar</div>
+              <UserCheck className={`w-8 h-8 mx-auto mb-2 ${
+                formData.user_type === 'mentor' ? 'text-blue-600' : 'text-gray-400'
+              }`} />
+              <div className="font-medium text-gray-700">Mentor</div>
+              <div className="text-xs text-gray-500 mt-1">Quiero ayudar</div>
             </button>
           </div>
         </div>
@@ -117,9 +128,22 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }: Props) {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="btn-secondary w-full flex items-center justify-center gap-2"
         >
-          {loading ? 'Registrando...' : 'Crear Cuenta'}
+          {loading ? (
+            <>
+              <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              Registrando...
+            </>
+          ) : (
+            <>
+              <UserPlus className="w-4 h-4" />
+              Crear Cuenta
+            </>
+          )}
         </button>
       </form>
 
@@ -128,7 +152,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }: Props) {
           ¿Ya tienes cuenta?{' '}
           <button
             onClick={onSwitchToLogin}
-            className="text-blue-600 hover:underline font-medium"
+            className="text-purple-600 hover:text-purple-700 font-medium hover:underline transition-colors"
           >
             Inicia Sesión
           </button>

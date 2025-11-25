@@ -24,6 +24,11 @@ export const fodaAPI = {
     return response.data;
   },
 
+  getProfile: async (userId: string): Promise<FODAProfile> => {
+    const response = await api.get(`/api/ai/foda/profile/${userId}`);
+    return response.data;
+  },
+
   getMatching: async (userId: string, limit: number = 5): Promise<MentorMatch[]> => {
     const response = await api.get(`/api/ai/matching/${userId}`, {
       params: { limit },

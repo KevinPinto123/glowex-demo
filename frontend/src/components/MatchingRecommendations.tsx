@@ -1,16 +1,22 @@
 import { useState, useEffect } from 'react';
 import { fodaAPI } from '../services/api';
 import MentorCard from './MentorCard';
+import MentorProfile from './MentorProfile';
 import type { MentorMatch } from '../types';
+import { Search, Target, Loader2, Lock } from 'lucide-react';
 
 interface Props {
   userId: string;
+  onOpenUnlock?: () => void;
+  onStartChat?: (mentorId: string, mentorInfo?: { name: string; avatar?: string }) => void;
+  onScheduleMentoring?: (mentorId: string) => void;
 }
 
-export default function MatchingRecommendations({ userId }: Props) {
+export default function MatchingRecommendations({ userId, onOpenUnlock, onStartChat, onScheduleMentoring }: Props) {
   const [matches, setMatches] = useState<MentorMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMentor, setSelectedMentor] = useState<{ id: string; match: MentorMatch } | null>(null);
 
   useEffect(() => {
     loadMatches();
@@ -47,14 +53,31 @@ export default function MatchingRecommendations({ userId }: Props) {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-xl">Buscando mentores perfectos para ti...</div>
+        <div className="text-center">
+          <Loader2 className="w-8 h-8 mx-auto mb-3 animate-spin text-blue-500" />
+          <p className="text-gray-600">Buscando mentores perfectos para ti...</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="max-w-6xl mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-2">Mentores Recomendados</h1>
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-3">
+          <Target className="w-8 h-8 text-primary" />
+          <h1 className="text-3xl font-semibold text-primary">Mentores Recomendados</h1>
+        </div>
+        {onOpenUnlock && (
+          <button
+            onClick={onOpenUnlock}
+            className="flex items-center gap-2 px-4 py-2 bg-pink-500 text-white rounded-xl font-medium hover:bg-pink-600 transition-colors"
+          >
+            <Lock className="w-5 h-5" />
+            Desbloquear
+          </button>
+        )}
+      </div>
       <p className="text-gray-600 mb-8">
         Basado en tu perfil FODA, estos mentores pueden ayudarte a alcanzar tus metas
       </p>
@@ -68,12 +91,13 @@ export default function MatchingRecommendations({ userId }: Props) {
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
             placeholder="Buscar mentores por especialidad..."
-            className="flex-1 px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-600 focus:outline-none"
+            className="input-modern flex-1"
           />
           <button
             onClick={handleSearch}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="btn-secondary flex items-center gap-2"
           >
+            <Search className="w-5 h-5" />
             Buscar
           </button>
         </div>
@@ -87,9 +111,34 @@ export default function MatchingRecommendations({ userId }: Props) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {matches.map((match) => (
-            <MentorCard key={match.mentorId} match={match} />
+            <MentorCard 
+              key={match.mentorId} 
+              match={match}
+              onConnect={(mentorId) => setSelectedMentor({ id: mentorId, match })}
+            />
           ))}
         </div>
+      )}
+
+      {/* Mentor Profile Modal */}
+      {selectedMentor && (
+        <MentorProfile
+          mentorId={selectedMentor.id}
+          mentorMatch={selectedMentor.match}
+          onClose={() => setSelectedMentor(null)}
+          onStartChat={(mentorId, mentorInfo) => {
+            if (onStartChat) {
+              onStartChat(mentorId, mentorInfo);
+            }
+            setSelectedMentor(null);
+          }}
+          onScheduleMentoring={(mentorId) => {
+            if (onScheduleMentoring) {
+              onScheduleMentoring(mentorId);
+            }
+            setSelectedMentor(null);
+          }}
+        />
       )}
     </div>
   );
